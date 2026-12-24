@@ -24,10 +24,14 @@
 
 - **Phase 2, Mission 2:** Hash Passwords with `bcrypt`, Persist Users via Prisma, and Handle Duplicate Emails (`409 Conflict`) — `bcrypt` moved to `dependencies`; `UsersService.createUser()` hashes asynchronously with `saltRounds = 12`, persists with `return await this.prismaService.user.create(...)`, uses explicit `select` to omit `password`, catches Prisma `P2002` → `ConflictException`, and re-throws unknown errors; `UsersController` stays HTTP-only.
 
+- **Phase 2, Mission 3:** Build `AuthModule`: Login Endpoint (`POST /auth/login`), Timing-Safe Password Verification, and JWT Issuance — `JWT_SECRET` (≥32 chars) and `JWT_EXPIRES_IN` validated; `UsersService.findByEmailForAuth()` added; `AuthModule` uses `JwtModule.registerAsync`; `AuthService.login()` runs timing-safe `bcrypt.compare` with cost-12 dummy hash and signs `{ sub, email }`; `POST /auth/login` returns `200 OK`.
+
+- **Phase 2, Mission 4:** Passport JWT Strategy, `JwtAuthGuard`, `@CurrentUser()`, and Profile Endpoints (`GET /users/me`, `PATCH /users/me`) — fixed `LoginDto` (`@IsNotEmpty()`), installed `@nestjs/passport`/`passport`/`passport-jwt`, wired `JwtStrategy` (DB lookup in `validate()`), `JwtAuthGuard`, `@CurrentUser()`, `UpdateUserDto` (`@ValidateIf` rejecting `null`), and protected `GET`/`PATCH /users/me`. **Phase 2 Complete.**
+
 ## Current Objective
 
-- **Phase 2: User Management & Authentication**
-- **Current Mission:** Phase 2, Mission 3 — Build `AuthModule`: Login Endpoint (`POST /auth/login`), Timing-Safe Password Verification, and JWT Issuance
+- **Phase 3: Category Management**
+- **Current Mission:** Phase 3, Mission 1 — Category Schema, Migration, Per-User CRUD, and IDOR-Safe Ownership Scoping
 
 ## Concepts Learned
 
@@ -42,12 +46,15 @@
 - Always `return` service calls from NestJS controllers so responses aren't empty and async errors/rejections don't become floating Promises.
 - `@Transform` handlers must guard `typeof value === 'string'` so malformed JSON types produce `400`, not `500`.
 - Password hashing must use async `await bcrypt.hash(...)` (never `hashSync`), runtime packages belong in `dependencies` (not `devDependencies`), Prisma `P2002` handling belongs in the service (not the controller), `return await` is required inside `try/catch` to catch rejections, and explicit `select` prevents leaking `password` hashes.
+- Always run `bcrypt.compare` against a matching-cost dummy hash when a user isn't found (prevents timing-based email enumeration), return `200 OK` on login, sign only minimal non-secret claims (`{ sub, email }`), and use `JwtModule.registerAsync` with `ConfigService`.
+- Passport `JwtStrategy.validate()` loads the user from the DB on every request so deleted users' unexpired tokens are immediately rejected; `@ValidateIf((_, v) => v !== undefined)` prevents `PATCH` requests from passing `null` through `@IsOptional()`.
 
 ## Outstanding Issues & Open Decisions
 
+- **Minor optional polish from Phase 2:** Guard empty `PATCH /users/me` (`if (updateUserDto.name === undefined) return this.findById(id)`), extract a shared `publicUserSelect` constant in `UsersService`, remove unused `name?: string` on `JwtPayload`, add `implements OnModuleInit` on `AuthService`, and align `JWT_EXPIRES_IN` default (`'1h'` vs `'15m'` in `.env.example`).
+- **Pace:** Compact vertical-slice missions across Phases 3–6.
 - **Test runner:** Proceeding with Vitest 4 (matches NestJS 12 ESM scaffold).
-- **Dependencies not yet installed:** `@nestjs/jwt`, `@nestjs/passport`, `passport`, `passport-jwt`, `@types/passport-jwt`, `@nestjs/swagger` (`@nestjs/jwt` coming in Mission 3; Passport/JWT guard in Mission 4).
 
 ## Next Mission
 
-- Phase 2, Mission 4 — Protect Routes with Passport JWT Strategy, `JwtAuthGuard`, and User Profile Endpoint (`GET /users/me`)
+- Phase 4, Mission 1 — Transactions Schema (`Decimal` + `onDelete: Restrict` FK), Migration, Safe Category Deletion (`P2003` / Reassignment), and Transaction CRUD

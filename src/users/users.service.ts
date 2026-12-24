@@ -3,11 +3,14 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import bcrypt from 'bcrypt';
+import { UpdateUserDto } from './dto/update-user.dto.js';
 
 @Injectable()
 export class UsersService {
     constructor(private prismaService:PrismaService){ }
     private readonly saltRounds = 12
+
+
 
     async createUser(createUserDto: CreateUserDto) {
         try{
@@ -35,5 +38,47 @@ export class UsersService {
             }
             throw error;
         }
+    }
+
+
+
+    async findByEmailForAuth(email:string){
+        return this.prismaService.user.findUnique({
+            where: {email}, 
+            select: {
+                id:true,
+                email: true, 
+                password: true, 
+            }, 
+        })
+    }
+
+    async findById(id:string){
+        return await this.prismaService.user.findUnique({
+            where:{ id:id }, 
+            select:{
+                id:true,
+                email: true, 
+                name: true,
+                createdAt: true, 
+                updatedAt: true,
+            } 
+        })
+    }
+
+    async updateUserProfile(id:string, updateUserDto:UpdateUserDto){
+        return await this.prismaService.user.update({
+            where: {id:id}, 
+            data: { 
+                name: updateUserDto.name
+            }, 
+            select: {
+                id:true,
+                email: true, 
+                name: true,
+                createdAt: true, 
+                updatedAt: true,
+            } 
+        })   
     }
 }

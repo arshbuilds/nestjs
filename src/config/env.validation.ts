@@ -1,5 +1,5 @@
 import { plainToInstance } from "class-transformer"
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, Max, Min, validateSync } from "class-validator"
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, Max, Min, MinLength, validateSync } from "class-validator"
 
 enum Environment {
     Development = "development",
@@ -20,6 +20,13 @@ class EnvironmentVariables {
     @IsNotEmpty()
     @IsUrl({ protocols: ['postgres', 'postgresql'], require_tld: false, require_protocol: true })
     DATABASE_URL: string
+    @IsString()
+    @IsNotEmpty()
+    @MinLength(32)
+    JWT_SECRET: string
+    @IsString()
+    @IsOptional()
+    JWT_EXPIRES_IN: string = '1h'
 }
 
 export function validate(config: Record<string, unknown>) {

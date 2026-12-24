@@ -12,10 +12,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         super({ adapter })
     }
 
-    async onModuleInit() {
+    async onModuleInit() {                                                                                                                                      
         await this.$connect()
     }
     async onModuleDestroy() {
         await this.$disconnect()
     }
 }
+    
