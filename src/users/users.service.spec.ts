@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { create } from 'domain';
 
 describe('UsersService', () => {
   let service: UsersService;

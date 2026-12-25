@@ -1,0 +1,31 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { CategoriesService } from './categories.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+describe('CategoriesService', () => {
+  let service: CategoriesService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [CategoriesService, {
+        provide: PrismaService, 
+        useValue: {
+          category: {
+            create: vi.fn(), 
+            update: vi.fn(), 
+            delete: vi.fn(), 
+            findUnique: vi.fn(), 
+            findMany: vi.fn(), 
+          }
+        }
+      }],
+
+    }).compile();
+
+    service = module.get<CategoriesService>(CategoriesService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});

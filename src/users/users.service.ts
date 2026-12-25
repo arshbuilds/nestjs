@@ -24,7 +24,7 @@ export class UsersService {
                     id: true,
                     email: true,
                     name: true,
-                    createdAt: true, 
+                    createdAt: true,                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
                     updatedAt: true,  
                 }
             })
@@ -43,7 +43,7 @@ export class UsersService {
 
 
     async findByEmailForAuth(email:string){
-        return this.prismaService.user.findUnique({
+        return this.prismaService.user.findUnique({                 
             where: {email}, 
             select: {
                 id:true,

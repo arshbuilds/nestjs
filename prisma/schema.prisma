@@ -12,12 +12,23 @@ datasource db {
   provider = "postgresql"
 }
 
-
 model User {
+  id         String     @id @default(cuid())
+  email      String     @unique
+  password   String
+  name       String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  categories Category[]
+}
+
+model Category {
   id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  name      String 
+  name      String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
 }
