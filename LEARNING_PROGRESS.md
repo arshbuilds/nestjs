@@ -28,10 +28,16 @@
 
 - **Phase 2, Mission 4:** Passport JWT Strategy, `JwtAuthGuard`, `@CurrentUser()`, and Profile Endpoints (`GET /users/me`, `PATCH /users/me`) — fixed `LoginDto` (`@IsNotEmpty()`), installed `@nestjs/passport`/`passport`/`passport-jwt`, wired `JwtStrategy` (DB lookup in `validate()`), `JwtAuthGuard`, `@CurrentUser()`, `UpdateUserDto` (`@ValidateIf` rejecting `null`), and protected `GET`/`PATCH /users/me`. **Phase 2 Complete.**
 
+- **Phase 3, Mission 1:** Category Management (Full Vertical Slice) — `Category` model with required `userId`, `onDelete: Cascade`, and `@@unique([userId, name])`; migrated + client generated; class-level `JwtAuthGuard`; IDOR-safe CRUD (`POST`, `GET`, `GET :id`, `PATCH :id`, `DELETE :id` → `204`) with atomic `update`/`delete` (`P2025` → `404`, `P2002` → `409`); consistent `trim().toLowerCase()` normalization; specs mocked. **Phase 3 Complete.**
+
+- **Phase 4, Mission 1:** Transactions Schema (`Decimal(12, 2)`, `TransactionType`, `onDelete: Cascade` on User, `onDelete: Restrict` on Category, composite indexes `[userId, date]` & `[userId, categoryId]`), safe category deletion (`P2003` → `409`, `P2025` typo fixed), cross-user `categoryId` ownership check, and full IDOR-safe CRUD. Build/test/lint confirmed green.
+
+- **Phase 4, Mission 2:** Filtering, Date Ranges, Pagination & Sorting — `QueryTransactionDto` (`@IsOptional`, `@Type(() => Number)`, `@Max(100)` on `limit`, allowlisted `sortBy`/`sortOrder`); `findAll()` handles bare `YYYY-MM-DD` end-of-day UTC, rejects `from > to`, applies `{ id: 'desc' }` tie-breaker, runs `findMany` + `count` in `$transaction([...])`, and returns `{ data, meta }`. **Phase 4 Complete.**
+
 ## Current Objective
 
-- **Phase 3: Category Management**
-- **Current Mission:** Phase 3, Mission 1 — Category Schema, Migration, Per-User CRUD, and IDOR-Safe Ownership Scoping
+- **Phase 5: Financial Analytics**
+- **Current Mission:** Phase 5, Mission 1 — Financial Analytics (`summary`, `by-category`, `monthly`) with PostgreSQL Aggregations, `Prisma.Decimal`, and Safe `$queryRaw`
 
 ## Concepts Learned
 
@@ -48,13 +54,18 @@
 - Password hashing must use async `await bcrypt.hash(...)` (never `hashSync`), runtime packages belong in `dependencies` (not `devDependencies`), Prisma `P2002` handling belongs in the service (not the controller), `return await` is required inside `try/catch` to catch rejections, and explicit `select` prevents leaking `password` hashes.
 - Always run `bcrypt.compare` against a matching-cost dummy hash when a user isn't found (prevents timing-based email enumeration), return `200 OK` on login, sign only minimal non-secret claims (`{ sub, email }`), and use `JwtModule.registerAsync` with `ConfigService`.
 - Passport `JwtStrategy.validate()` loads the user from the DB on every request so deleted users' unexpired tokens are immediately rejected; `@ValidateIf((_, v) => v !== undefined)` prevents `PATCH` requests from passing `null` through `@IsOptional()`.
+- Unit tests (`Test.createTestingModule`) build an isolated DI container without `@Global()` modules, so every constructor dependency needs a `{ provide, useValue }` mock with `vi.fn()`.
+- Composite unique constraints (`@@unique([userId, name])`) enforce per-user uniqueness atomically and index `userId` as the leading column; IDOR-safe scoping (`where: { id, userId }`) returns `404` instead of `403`.
+- Financial amounts must use `Decimal` (`@db.Decimal(12, 2)`), never `Float`; foreign keys only prove a referenced row exists, not ownership (`ensureCategoryOwnership` prevents cross-user FK injection); `onDelete: Restrict` triggers `P2003` when deleting in-use categories.
+- Database transactions (`prisma.$transaction`) provide atomic all-or-nothing writes and consistent multi-query reads; query params are always strings (`@Type(() => Number)`), `limit` must be capped (`@Max(100)`), `sortBy`/`sortOrder` must be allowlisted, and offset pagination needs a deterministic tie-breaker (`{ id: 'desc' }`).
 
 ## Outstanding Issues & Open Decisions
 
-- **Minor optional polish from Phase 2:** Guard empty `PATCH /users/me` (`if (updateUserDto.name === undefined) return this.findById(id)`), extract a shared `publicUserSelect` constant in `UsersService`, remove unused `name?: string` on `JwtPayload`, add `implements OnModuleInit` on `AuthService`, and align `JWT_EXPIRES_IN` default (`'1h'` vs `'15m'` in `.env.example`).
-- **Pace:** Compact vertical-slice missions across Phases 3–6.
+- **Minor optional polish:** Add `$transaction: vi.fn()` to `transactions.service.spec.ts`, remove unused `MinLength` import in category DTOs, remove unused `import { create } from 'domain'` in `users.service.spec.ts`, add `findFirst: vi.fn()` to `categories.service.spec.ts`, guard empty `PATCH /users/me`, extract `publicUserSelect`, remove unused `name?: string` on `JwtPayload`, align `JWT_EXPIRES_IN` default (`'1h'` vs `'15m'`).
+- **Optional bonus:** `?reassignTo=<categoryId>` atomic transaction on `DELETE /categories/:id`.
+- **Pace:** Compact vertical-slice missions across Phases 5–6.
 - **Test runner:** Proceeding with Vitest 4 (matches NestJS 12 ESM scaffold).
 
 ## Next Mission
 
-- Phase 4, Mission 1 — Transactions Schema (`Decimal` + `onDelete: Restrict` FK), Migration, Safe Category Deletion (`P2003` / Reassignment), and Transaction CRUD
+- Phase 6, Mission 1 — Global Exception Filter (Consistent Errors + Prisma Codes) & Swagger / OpenAPI Documentation

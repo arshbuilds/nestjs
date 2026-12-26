@@ -27,7 +27,7 @@ export class CategoriesService {
         },
       });
     } catch (error) {
-      if (
+      if (    
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
@@ -100,11 +100,17 @@ export class CategoriesService {
       });
     } catch (error) {
       if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
+        error instanceof Prisma.PrismaClientKnownRequestError 
       ) {
-        throw new NotFoundException('Category not found');
+        if(error.code === 'P2025'){
+          throw new NotFoundException('Category not found');
+        }
+        if(error.code === 'P2003'){
+          throw new ConflictException('Category is in use by existing transactions');
+        }
       }
+
+
       throw error;
     }
   }
