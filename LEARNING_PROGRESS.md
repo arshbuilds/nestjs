@@ -34,10 +34,12 @@
 
 - **Phase 4, Mission 2:** Filtering, Date Ranges, Pagination & Sorting — `QueryTransactionDto` (`@IsOptional`, `@Type(() => Number)`, `@Max(100)` on `limit`, allowlisted `sortBy`/`sortOrder`); `findAll()` handles bare `YYYY-MM-DD` end-of-day UTC, rejects `from > to`, applies `{ id: 'desc' }` tie-breaker, runs `findMany` + `count` in `$transaction([...])`, and returns `{ data, meta }`. **Phase 4 Complete.**
 
+- **Phase 5, Mission 1:** Financial Analytics (Full Vertical Slice) — `AnalyticsModule` (`summary`, `by-category`, `monthly`) using PostgreSQL `groupBy`, exact `Prisma.Decimal` math, `Map` join avoiding N+1, safe parameterized `$queryRaw` with half-open UTC year range, `grandTotal.isZero()` guard, DTO inheritance, and mocked specs. **Phase 5 Complete.**
+
 ## Current Objective
 
-- **Phase 5: Financial Analytics**
-- **Current Mission:** Phase 5, Mission 1 — Financial Analytics (`summary`, `by-category`, `monthly`) with PostgreSQL Aggregations, `Prisma.Decimal`, and Safe `$queryRaw`
+- **Phase 6: Engineering Quality & Production Readiness**
+- **Current Mission:** Phase 6, Mission 1 — Centralized Global Exception Filter & Swagger / OpenAPI Documentation
 
 ## Concepts Learned
 
@@ -58,14 +60,15 @@
 - Composite unique constraints (`@@unique([userId, name])`) enforce per-user uniqueness atomically and index `userId` as the leading column; IDOR-safe scoping (`where: { id, userId }`) returns `404` instead of `403`.
 - Financial amounts must use `Decimal` (`@db.Decimal(12, 2)`), never `Float`; foreign keys only prove a referenced row exists, not ownership (`ensureCategoryOwnership` prevents cross-user FK injection); `onDelete: Restrict` triggers `P2003` when deleting in-use categories.
 - Database transactions (`prisma.$transaction`) provide atomic all-or-nothing writes and consistent multi-query reads; query params are always strings (`@Type(() => Number)`), `limit` must be capped (`@Max(100)`), `sortBy`/`sortOrder` must be allowlisted, and offset pagination needs a deterministic tie-breaker (`{ id: 'desc' }`).
+- Aggregate in PostgreSQL (`groupBy`, safe parameterized `$queryRaw`), never sum rows in JS; keep arithmetic in `Prisma.Decimal` and avoid N+1 by batch-fetching related category names into a `Map`.
 
 ## Outstanding Issues & Open Decisions
 
-- **Minor optional polish:** Add `$transaction: vi.fn()` to `transactions.service.spec.ts`, remove unused `MinLength` import in category DTOs, remove unused `import { create } from 'domain'` in `users.service.spec.ts`, add `findFirst: vi.fn()` to `categories.service.spec.ts`, guard empty `PATCH /users/me`, extract `publicUserSelect`, remove unused `name?: string` on `JwtPayload`, align `JWT_EXPIRES_IN` default (`'1h'` vs `'15m'`).
+- **Minor optional polish:** Early-return `[]` when `catIds.length === 0` in `AnalyticsService.getByCategory`, add `$transaction: vi.fn()` to `transactions.service.spec.ts`, remove unused `MinLength` import in category DTOs, remove unused `import { create } from 'domain'` in `users.service.spec.ts`, add `findFirst: vi.fn()` to `categories.service.spec.ts`, guard empty `PATCH /users/me`, extract `publicUserSelect`, remove unused `name?: string` on `JwtPayload`, align `JWT_EXPIRES_IN` default (`'1h'` vs `'15m'`).
 - **Optional bonus:** `?reassignTo=<categoryId>` atomic transaction on `DELETE /categories/:id`.
-- **Pace:** Compact vertical-slice missions across Phases 5–6.
+- **Pace:** Compact vertical-slice missions across Phase 6.
 - **Test runner:** Proceeding with Vitest 4 (matches NestJS 12 ESM scaffold).
 
 ## Next Mission
 
-- Phase 6, Mission 1 — Global Exception Filter (Consistent Errors + Prisma Codes) & Swagger / OpenAPI Documentation
+- Phase 6, Mission 2 — Focused Behavioral Unit & E2E Tests, Security Review, and README Documentation
