@@ -1,126 +1,211 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Ledger
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A personal expense tracking REST API built with **NestJS 12**, **TypeScript (ESM)**, **Prisma ORM 7**, and **PostgreSQL**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Users can register, authenticate with JWTs, manage their own transaction categories, record income and expenses with exact decimal precision, filter/sort/paginate transaction history, and query aggregated financial analytics scoped strictly to their account.
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Tech Stack
 
-## Project setup
+- **Framework:** NestJS 12 (`@nestjs/platform-express`, ESM)
+- **Language:** TypeScript 6 (`moduleResolution: nodenext`)
+- **ORM & Database:** Prisma ORM 7 (`@prisma/adapter-pg`, `pg`) + PostgreSQL
+- **Authentication:** Passport JWT (`@nestjs/passport`, `passport-jwt`, `@nestjs/jwt`) + `bcrypt`
+- **Validation & Config:** `class-validator`, `class-transformer`, `@nestjs/config`
+- **Testing & Quality:** Vitest 4, Supertest, `oxlint` (type-aware), Prettier
+- **Dev Environment:** NixOS (`shell.nix` + direnv)
 
-```bash
-$ pnpm install
+---
+
+## Project Structure
+
+```text
+prisma/
+  schema.prisma           # Data model (User, Category, Transaction, TransactionType)
+  migrations/             # Versioned SQL migrations
+prisma7.config.ts         # Prisma 7 CLI config (schema, migrations, DATABASE_URL)
+src/
+  config/                 # Environment validation (class-validator)
+  prisma/                 # Global PrismaService (@prisma/adapter-pg) & PrismaModule
+  users/                  # Registration & authenticated profile endpoints
+  auth/                   # Login, JWT issuance, Passport strategy, JwtAuthGuard, @CurrentUser
+  categories/             # Per-user category CRUD & safe delete protection
+  transactions/           # Transaction CRUD, filtering, date ranges, pagination & sorting
+  analytics/              # Summary, category breakdown, and monthly aggregations
+  app.module.ts           # Root module (Config, Prisma, feature modules, Observe)
+  main.ts                 # App bootstrap, ValidationPipe, shutdown hooks
 ```
 
-## Compile and run the project
+---
+
+## Local Setup
+
+### Prerequisites
+- Node.js 20+ and npm
+- PostgreSQL (local or hosted)
+- *(NixOS)* direnv or `nix-shell` — [shell.nix](shell.nix) provides `prisma-engines_7` and `openssl` and exports `PRISMA_SCHEMA_ENGINE_BINARY` and `PKG_CONFIG_PATH`.
+
+### 1. Enter the dev environment & install dependencies
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+direnv allow   # or: nix-shell
+npm install
 ```
 
-## Run tests
+### 2. Configure environment variables
+
+Copy `.env.example` to `.env` and fill in your values:
 
 ```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+cp .env.example .env
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Generate a strong `JWT_SECRET` (minimum 32 characters required at startup):
 
 ```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+openssl rand -base64 32
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+| Variable | Required | Default | Notes |
+|---|---|---|---|
+| `NODE_ENV` | No | `development` | `development`, `production`, or `test` |
+| `PORT` | No | `3000` | Integer `1–65535` |
+| `DATABASE_URL` | Yes | — | PostgreSQL connection URL (`postgres://` or `postgresql://`) |
+| `JWT_SECRET` | Yes | — | Signing secret for HS256 JWTs (≥ 32 chars) |
+| `JWT_EXPIRES_IN` | No | `1h` | Token lifetime (e.g., `15m`, `1h`) |
 
-## Observability
+> **Note:** Startup validation rejects missing/invalid variables immediately and logs only property names and constraint errors — never raw values.
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+### 3. Run migrations & generate Prisma Client
 
 ```bash
-$ npx @nestjs/observe link
+npx prisma validate
+npx prisma migrate dev      # local dev (requires CREATEDB on dev DB role, or shadowDatabaseUrl)
+npx prisma generate         # outputs typed client to src/generated/prisma/
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+For production/CI environments, apply committed migrations with:
 
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
+```bash
+npx prisma migrate deploy
+```
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+> `src/generated/prisma/` is gitignored and must be regenerated after cloning or changing `prisma/schema.prisma`.
 
-## Resources
+### 4. Start the server
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+npm run start:dev     # watch mode (loads .env)
+npm run start         # single run (loads .env)
+npm run build         # compile to dist/
+npm run start:prod    # run node dist/main (expects env vars from host)
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+---
 
-## Support
+## API Reference
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+All protected routes require:
 
-## Stay in touch
+```http
+Authorization: Bearer <accessToken>
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+### Users & Auth
 
-## License
+| Method | Path | Auth | Description | Status Codes |
+|---|---|---|---|---|
+| `GET` | `/` | Public | Starter root endpoint (`"Hello World!"`) | `200` |
+| `POST` | `/users` | Public | Register a new user (`email`, `name`, `password`) | `201`, `400`, `409` |
+| `POST` | `/auth/login` | Public | Authenticate and receive `{ accessToken, user }` | `200`, `400`, `401` |
+| `GET` | `/users/me` | Bearer | Get authenticated user profile | `200`, `401` |
+| `PATCH` | `/users/me` | Bearer | Update profile (`name` only; rejects `null`) | `200`, `400`, `401` |
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Categories
+
+| Method | Path | Auth | Description | Status Codes |
+|---|---|---|---|---|
+| `POST` | `/categories` | Bearer | Create category (`name`, normalized lowercase/trimmed) | `201`, `400`, `401`, `409` |
+| `GET` | `/categories` | Bearer | List current user's categories (`name asc`) | `200`, `401` |
+| `GET` | `/categories/:id` | Bearer | Fetch one owned category | `200`, `401`, `404` |
+| `PATCH` | `/categories/:id` | Bearer | Rename an owned category | `200`, `400`, `401`, `404`, `409` |
+| `DELETE` | `/categories/:id` | Bearer | Delete an unused owned category | `204`, `401`, `404`, `409` |
+
+### Transactions
+
+| Method | Path | Auth | Description | Status Codes |
+|---|---|---|---|---|
+| `POST` | `/transactions` | Bearer | Create income/expense transaction | `201`, `400`, `401`, `404` |
+| `GET` | `/transactions` | Bearer | List paginated, filtered, sorted transactions | `200`, `400`, `401` |
+| `GET` | `/transactions/:id` | Bearer | Fetch one owned transaction | `200`, `401`, `404` |
+| `PATCH` | `/transactions/:id` | Bearer | Update owned transaction fields (rejects `null`) | `200`, `400`, `401`, `404` |
+| `DELETE` | `/transactions/:id` | Bearer | Delete an owned transaction | `204`, `401`, `404` |
+
+**`GET /transactions` query parameters:**
+- `type` — `INCOME` or `EXPENSE`
+- `categoryId` — filter by category ID
+- `from` / `to` — ISO date strings (`YYYY-MM-DD` `to` dates are extended to `23:59:59.999Z`; `from > to` returns `400`)
+- `page` — integer `>= 1` (default `1`)
+- `limit` — integer `1–100` (default `20`)
+- `sortBy` — `date` (default), `amount`, or `createdAt`
+- `sortOrder` — `desc` (default) or `asc`
+
+Response envelope:
+
+```json
+{
+  "data": [],
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 0,
+    "totalPages": 0
+  }
+}
+```
+
+### Analytics
+
+| Method | Path | Auth | Query Params | Response |
+|---|---|---|---|---|
+| `GET` | `/analytics/summary` | Bearer | `from`, `to` | `{ totalIncome, totalExpenses, balance }` |
+| `GET` | `/analytics/by-category` | Bearer | `from`, `to`, `type` (default `EXPENSE`) | `[{ categoryId, categoryName, total, count, percentage }]` |
+| `GET` | `/analytics/monthly` | Bearer | `year` (`2000–2100`, default current UTC year) | `[{ month, income, expenses, net }]` |
+
+All monetary values are returned as exact 2-decimal strings (e.g., `"1250.00"`).
+
+---
+
+## Engineering & Security Design
+
+- **Strict input validation:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`) prevents mass assignment and rejects unknown properties. Optional `PATCH` fields use `@ValidateIf` to reject explicit `null` values.
+- **Timing-safe authentication:** Passwords are hashed asynchronously with `bcrypt` (cost `12`). Login always runs `bcrypt.compare` against a matching-cost dummy hash when an email isn't found and returns identical `401` errors to prevent account enumeration.
+- **Authorization & IDOR protection:** Every query for categories, transactions, and analytics is scoped to `userId`. Foreign resources return `404` rather than `403`, and transaction writes verify the target `categoryId` belongs to the authenticated user.
+- **Exact money arithmetic:** Transaction amounts use PostgreSQL `DECIMAL(12, 2)` and `Prisma.Decimal` in application logic (no floating-point math).
+- **Database integrity:** `@@unique([userId, name])` enforces per-user category uniqueness; `onDelete: Restrict` prevents deleting categories referenced by transactions (`P2003` → `409 Conflict`). Composite indexes on `(userId, date)` and `(userId, categoryId)` support history and analytics queries.
+- **Safe analytics queries:** Aggregations run in PostgreSQL via `groupBy` and parameterized `$queryRaw` (never `$queryRawUnsafe`), with batched category lookups (`Map`) to avoid N+1 queries.
+- **No leaked secrets or hashes:** Explicit Prisma `select` clauses keep `password` out of responses; env validation errors never print `error.value`.
+- **Optional observability:** `@nestjs/observe` is pre-wired in `AppModule` and remains inactive until `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are configured via `npx @nestjs/observe link`.
+
+---
+
+## Scripts
+
+```bash
+npm run build       # Compile TypeScript via Nest CLI
+npm run lint        # Run type-aware oxlint on src/ and test/
+npm run format      # Format src/ and test/ with Prettier
+npm test            # Run unit tests with Vitest
+npm run test:cov    # Run unit tests with coverage
+npm run test:e2e    # Run e2e tests with Vitest
+```
+
+---
+
+## Potential Next Steps
+
+- Global exception filter for a unified error response envelope and unmapped Prisma code fallback
+- OpenAPI / Swagger documentation at `/docs` (`@nestjs/swagger`)
+- Behavioral unit and end-to-end tests covering auth timing safety, `P2002`/`P2003`, IDOR checks, filtering, and analytics math
+- Optional category reassignment (`DELETE /categories/:id?reassignTo=<id>`) using an interactive Prisma `$transaction`
